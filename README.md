@@ -2,8 +2,6 @@
 
 Patches compatible with Morphe for Google Phone (`com.google.android.dialer`).
 
-Adapted from [MoHamed-B-M/Google-phone-enhancement](https://github.com/MoHamed-B-M/Google-phone-enhancement) (GPLv3), scoped strictly to `com.google.android.dialer` as a clean baseline for enhancements.
-
 ## Patches list
 
 <!-- PATCHES_START -->
