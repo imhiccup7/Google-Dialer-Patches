@@ -2,7 +2,18 @@
 
 Patches compatible with Morphe for Google Phone (`com.google.android.dialer`).
 
+[**Add to Morphe**](https://morphe.software/add-source?github=imhiccup7/Google-Dialer-Patches&name=Google%20Dialer%20Patches) · [Releases](https://github.com/imhiccup7/Google-Dialer-Patches/releases)
+
 **Supported versions:** `251.0.1043207106-publicbeta-downloadable`, `249.0.1032220020-publicbeta-pixel2026` (experimental), `248.0.1033038984-downloadable`, `248.0.1022333004`
+
+## Add to Morphe
+
+1. Install [Morphe Manager](https://github.com/MorpheApp/morphe-manager/releases).
+2. Tap **[Add to Morphe](https://morphe.software/add-source?github=imhiccup7/Google-Dialer-Patches&name=Google%20Dialer%20Patches)**, or add `https://github.com/imhiccup7/Google-Dialer-Patches` as a source.
+3. Patch a supported Google Phone APK (to import a local file instead, pick `patches-*.mpp` from [Releases](https://github.com/imhiccup7/Google-Dialer-Patches/releases) under **Sources → + → Local**).
+4. After installing, open **Phone Settings → Call recording** and turn on **Numbers not in your contacts** to auto-record all eligible calls (including saved contacts).
+
+## Patches
 
 | Patch | Default | Description |
 |---|---|---|
