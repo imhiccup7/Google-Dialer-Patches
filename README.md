@@ -2,26 +2,26 @@
 
 Patches compatible with Morphe for Google Phone (`com.google.android.dialer`).
 
-## Patches list
+**Supported versions:** `251.0.1043207106-publicbeta-downloadable`, `249.0.1032220020-publicbeta-pixel2026` (experimental), `248.0.1033038984-downloadable`, `248.0.1022333004`
 
-<!-- PATCHES_START -->
-> **[v1.0.0](https://github.com/imhiccup7/Google-Dialer-Patches/releases/tag/v1.0.0)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**7 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
+| Patch | Default | Description |
+|---|---|---|
+| **Do not require telephony hardware (optional)** | Off | Sets `android:required="false"` on `<uses-feature android:name="android.hardware.telephony" />` when declared. |
+| **Handle rejected DroidGuard connection (clone crash fix)** | Off | Reports a rejected DroidGuard broker connection as `DEVELOPER_ERROR` instead of crashing a renamed clone. |
+| **Incoming call speed and delay reduction** | On | Skips non-critical caller ID, spam, photo, remote flag and DroidGuard waits and caps identifiable incoming-call delays at 50 ms. |
+| **Material 3 in-call buttons and end-call press effect** | On | Adds safe ripple, pressed state and touch-target styling to in-call and end-call buttons, with pressed scale feedback. |
+| **Optional ShizuCallRecorder gate + redirect (experimental)** | Off | Enables Google Phone's manual recording gate and redirects the Record action to ShizuCallRecorder when a unique call site is found. |
+| **Performance and UI smoothness** | On | Skips non-critical blur work, halves animation scales and durations without setting them to zero, and avoids blocking contact sync on startup. |
+| **Remove dialer support library declaration (optional)** | Off | Removes `<uses-library android:name="com.google.android.dialer.support" />` from the manifest when present. |
 
-| # | App | Patches | Version | Package |
-|---|---|---|---|---|
-| 1 | [**Google Phone**](PATCHES.md#google-phone-comgoogleandroiddialer) | 7 | `251.0.1043207106-publicbeta-downloadable`, `experimental 249.0.1032220020-publicbeta-pixel2026`, `248.0.1033038984-downloadable`, `248.0.1022333004` | [`com.google.android.dialer`](https://play.google.com/store/apps/details?id=com.google.android.dialer) |
-<!-- PATCHES_END -->
+## Build
 
-## Building locally
+```bash
+./gradlew :patches:buildAndroid :patches:generatePatchesList
+```
 
-- Run `./gradlew :patches:buildAndroid` (also runs `checkAndroidApi` against Android API 26)
-- Run `./gradlew :patches:generatePatchesList` to regenerate `patches-list.json`
-- Refresh `PATCHES.md` and the table above with:
-  ```bash
-  python3 .github/scripts/generate_patches_readme.py imhiccup7/Google-Dialer-Patches main patches-list.json README.md PATCHES.md
-  ```
-- Built `.mpp` bundles are written to `patches/build/libs/patches-*.mpp`
+Built `.mpp` bundles are written to `patches/build/libs/patches-*.mpp`.
 
 ## License
 
-Licensed under the [GNU General Public License v3.0](LICENSE). See [NOTICE](NOTICE) for project naming restrictions from upstream.
+[GPLv3](LICENSE). See [NOTICE](NOTICE).

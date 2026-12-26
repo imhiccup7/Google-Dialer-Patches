@@ -6,6 +6,7 @@ import app.morphe.patcher.Match
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
+import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import java.util.logging.Logger
@@ -13,10 +14,10 @@ import java.util.logging.Logger
 private val logger = Logger.getLogger("io.github.imhiccup7.dialer.PerformanceAndUiSmoothnessPatch")
 
 /**
- * A. Performance and UI smoothness.
+ * Performance and UI smoothness.
  *
- * All changes are bytecode-only and use resilient fingerprints. Missing optional targets
- * are safe no-ops; a target that is found but cannot be edited raises a patch error.
+ * Bytecode-only with resilient fingerprints. Missing optional targets are safe no-ops;
+ * targets that match are edited with valid register-safe smali.
  */
 @Suppress("unused")
 val performanceAndUiSmoothnessPatch = patch(
@@ -36,31 +37,27 @@ val performanceAndUiSmoothnessPatch = patch(
 }
 
 private fun halveAnimationDurations() {
-    val fingerprints = listOf(
-        Fingerprint(
-            returnType = "J",
-            parameters = emptyList(),
-            custom = { method, classDef ->
-                method.implementation != null &&
-                    !method.isConstructor() &&
-                    method.name.contains("duration", ignoreCase = true) &&
-                    (classDef.type.contains("anim", ignoreCase = true) ||
-                        classDef.type.contains("transition", ignoreCase = true) ||
-                        classDef.type.contains("incall", ignoreCase = true) ||
-                        classDef.type.contains("dialer", ignoreCase = true))
-            },
-        ),
+    val fingerprint = Fingerprint(
+        returnType = "J",
+        parameters = emptyList(),
+        custom = { method, classDef ->
+            method.implementation != null &&
+                !method.isConstructor() &&
+                method.name.contains("duration", ignoreCase = true) &&
+                (classDef.type.contains("anim", ignoreCase = true) ||
+                    classDef.type.contains("transition", ignoreCase = true) ||
+                    classDef.type.contains("incall", ignoreCase = true) ||
+                    classDef.type.contains("dialer", ignoreCase = true))
+        },
     )
 
+    val matches = fingerprint.matchAllOrNull().orEmpty()
+        .distinctBy { it.originalMethod.signature() }
+        .take(16)
+
     var patched = 0
-    fingerprints.forEach { fingerprint ->
-        fingerprint.matchAllOrNull().orEmpty()
-            .distinctBy { it.originalMethod.signature() }
-            .take(16)
-            .forEach { match ->
-                halveLongReturns(match)
-                patched++
-            }
+    matches.forEach { match ->
+        if (halveLongReturns(match)) patched++
     }
     if (patched == 0) {
         logger.warning(
@@ -70,38 +67,38 @@ private fun halveAnimationDurations() {
     }
 }
 
-private fun halveLongReturns(match: Match) {
-    val instructions = match.originalMethod.implementation?.instructions?.toList().orEmpty()
+private fun halveLongReturns(match: Match): Boolean {
+    val implementation = match.method.implementation ?: return false
+    val instructions = implementation.instructions.toList()
     val returnIndices = instructions.indices.filter { instructions[it].opcode == Opcode.RETURN_WIDE }
-    if (returnIndices.isEmpty()) return
+    if (returnIndices.isEmpty()) return false
 
-    // Temporary registers may be appended to the method, shifting parameter registers.
-    // Only rewrite returns whose value register is a local, below that boundary.
-    val parameterStart = match.originalMethod.implementation?.registerCount?.let { count ->
-        count - match.originalMethod.parameterTypes.sumOf { if (it == "J" || it == "D") 2 else 1 } -
-            if (match.originalMethod.isStatic()) 0 else 1
-    } ?: return
+    // Temporary registers are appended above locals, shifting parameter registers.
+    // Only rewrite returns whose wide value lives in local registers (and fits in 8-bit div-long).
+    val parameterSlots = match.originalMethod.parameterTypes.sumOf { if (it == "J" || it == "D") 2 else 1 } +
+        if (match.originalMethod.isStatic()) 0 else 1
+    val parameterStart = implementation.registerCount - parameterSlots
 
-    // Descending order keeps the original indices valid while instructions are inserted.
+    var edited = false
+    // Descending order keeps earlier indices valid while instructions are inserted.
     returnIndices.sortedDescending().forEach { index ->
-        val register = (instructions[index] as? OneRegisterInstruction)?.registerA ?: return@forEach
-        if (register < 0 || register + 1 >= parameterStart) return@forEach
-        val suffix = index
+        val returnInstruction = instructions[index]
+        val register = (returnInstruction as? OneRegisterInstruction)?.registerA ?: return@forEach
+        if (register < 0 || register + 1 >= parameterStart || register >= 255) return@forEach
+        // Only halve durations >= 2L so 0L (disabled) and negative sentinels (e.g. -1L) stay untouched.
         match.method.addInstructions(
             index,
             """
                 const-wide/16 t0, 0x2
-                const-wide/16 t1, 0x1
                 cmp-long t2, v$register, t0
-                if-lt t2, :anim_min_$suffix
-                div-long/2addr v$register, t0
-                goto :anim_done_$suffix
-                :anim_min_$suffix
-                move-wide v$register, t1
-                :anim_done_$suffix
+                if-ltz t2, :anim_done_$index
+                div-long v$register, v$register, t0
             """.trimIndent(),
+            ExternalLabel("anim_done_$index", returnInstruction),
         )
+        edited = true
     }
+    return edited
 }
 
 private fun halveAnimationScales() {
@@ -129,7 +126,7 @@ private fun halveAnimationScales() {
         )
     }
     matches.forEach { match ->
-        // 0x3f000000 is 0.5f. It never sets the scale to zero.
+        // 0x3f000000 is 0.5f. Never sets the scale to zero.
         match.method.addInstructions(0, "const/high16 t0, 0x3f000000\nreturn t0")
     }
 }
@@ -174,7 +171,8 @@ private fun avoidStartupSyncBlocking() {
         "startupSync",
     )
 
-    var patched = 0
+    // Deduplicate across all anchors so a method matching multiple strings is only patched once.
+    val found = LinkedHashMap<String, Match>()
     anchors.forEach { anchor ->
         val fingerprint = Fingerprint(
             filters = listOf(string(anchor)),
@@ -190,18 +188,20 @@ private fun avoidStartupSyncBlocking() {
             },
         )
 
-        fingerprint.matchAllOrNull().orEmpty()
-            .distinctBy { it.originalMethod.signature() }
-            .take(4)
-            .forEach { match ->
-                match.method.addInstructions(0, earlyReturnSmali(match.originalMethod.returnType))
-                patched++
-            }
+        fingerprint.matchAllOrNull().orEmpty().forEach { match ->
+            found.putIfAbsent(match.originalMethod.signature(), match)
+        }
     }
-    if (patched == 0) {
+
+    if (found.isEmpty()) {
         logger.warning(
             "PerformanceAndUiSmoothnessPatch: no startup contact-sync blockers found; " +
                 "skipping (build may use obfuscated identifiers)",
         )
+        return
+    }
+
+    found.values.take(4).forEach { match ->
+        match.method.addInstructions(0, earlyReturnSmali(match.originalMethod.returnType))
     }
 }

@@ -38,10 +38,9 @@ internal fun Method.hasAnyString(vararg values: String): Boolean {
     return values.any { strings.contains(it) }
 }
 
-internal fun earlyReturnSmali(returnType: String, booleanValue: Boolean = false): String = when (returnType) {
+internal fun earlyReturnSmali(returnType: String): String = when (returnType) {
     "V" -> "return-void"
-    "Z" -> "const/4 t0, ${if (booleanValue) "0x1" else "0x0"}\nreturn t0"
-    "B", "C", "I", "S", "F" -> "const/4 t0, 0x0\nreturn t0"
+    "Z", "B", "C", "I", "S", "F" -> "const/4 t0, 0x0\nreturn t0"
     "J", "D" -> "const-wide/16 t0, 0x0\nreturn-wide t0"
     else -> "const/4 t0, 0x0\nreturn-object t0"
 }

@@ -8,25 +8,39 @@ import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.packageMetadata
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
-import app.morphe.patcher.literal
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.MethodImplementation
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import java.util.logging.Logger
 
 private val logger = Logger.getLogger("io.github.imhiccup7.dialer.IncomingCallSpeedPatch")
 
+private val CALLER_ID_ANCHORS = listOf(
+    "CallerInfo", "getCallerInfo", "performLookup", "lookupCallerId", "mdisync", "reverseLookup",
+)
+private val SPAM_ANCHORS = listOf("SpamFilter", "SpamDetection", "isSpam", "SpamSignal", "SpamReason")
+private val PHOTO_ANCHORS = listOf("callerPhoto", "contactPhoto", "loadPhoto", "photoUri", "CachedImage")
+private val REMOTE_ANCHORS = listOf("DroidGuard", "droidguard", "remoteFlag", "RemoteConfig", "flagFetch")
+
+private val DELAY_CONSTANTS = setOf(2000L, 3000L, 5000L, 10000L, 15000L, 20000L, 30000L)
+private val SCHEDULING_METHOD_NAMES = setOf(
+    "postDelayed", "sendEmptyMessageDelayed", "sendMessageDelayed", "schedule", "sleep", "await",
+)
+
 /**
- * C. Incoming-call speed / delay reduction.
+ * Incoming-call speed / delay reduction.
  *
- * Every wait category is anchored by verified string filters. Categories that cannot be
- * found (for example on builds with fully obfuscated identifiers such as
- * 251.0.1043207106-publicbeta-downloadable) are skipped with a warning so the whole
- * patch application never aborts.
+ * Categories that cannot be found (for example on builds with fully obfuscated identifiers
+ * such as 251.0.1043207106-publicbeta-downloadable) are skipped with a warning.
  */
 @Suppress("unused")
 val incomingCallSpeedPatch = patch(
     name = "Incoming call speed and delay reduction",
-    description = "Bounds non-critical caller ID, spam, photo, remote flag and DroidGuard waits and caps hardcoded incoming-call delays at 50 ms where identifiable.",
+    description = "Skips non-critical caller ID, spam, photo, remote flag and DroidGuard waits and caps identifiable incoming-call delays at 50 ms.",
     default = true,
 ) {
     compatibleWith(GOOGLE_PHONE_COMPATIBILITY)
@@ -40,13 +54,6 @@ val incomingCallSpeedPatch = patch(
         capHardcodedDelays()
     }
 }
-
-private val CALLER_ID_ANCHORS = listOf(
-    "CallerInfo", "getCallerInfo", "performLookup", "lookupCallerId", "mdisync", "reverseLookup",
-)
-private val SPAM_ANCHORS = listOf("SpamFilter", "SpamDetection", "isSpam", "SpamSignal", "SpamReason")
-private val PHOTO_ANCHORS = listOf("callerPhoto", "contactPhoto", "loadPhoto", "photoUri", "CachedImage")
-private val REMOTE_ANCHORS = listOf("DroidGuard", "droidguard", "remoteFlag", "RemoteConfig", "flagFetch")
 
 private fun shortCircuitWaits(label: String, anchors: List<String>, nameParts: List<String>) {
     val found = LinkedHashMap<String, Match>()
@@ -64,8 +71,7 @@ private fun shortCircuitWaits(label: String, anchors: List<String>, nameParts: L
         )
 
         fingerprint.matchAllOrNull().orEmpty().forEach { match ->
-            val signature = match.originalMethod.signature()
-            if (!found.containsKey(signature)) found[signature] = match
+            found.putIfAbsent(match.originalMethod.signature(), match)
         }
     }
 
@@ -83,39 +89,35 @@ private fun shortCircuitWaits(label: String, anchors: List<String>, nameParts: L
 }
 
 private fun capHardcodedDelays() {
-    val delays = listOf(2000L, 3000L, 5000L, 10000L, 15000L, 20000L, 30000L)
+    val fingerprint = Fingerprint(
+        custom = { method, classDef ->
+            val body = method.implementation ?: return@Fingerprint false
+            if (method.isConstructor()) return@Fingerprint false
+
+            val isDialerClass = classDef.type.contains("call", ignoreCase = true) ||
+                classDef.type.contains("incall", ignoreCase = true) ||
+                classDef.type.contains("dialer", ignoreCase = true)
+            val isDelayMethod = method.hasAnyNamePart("delay", "wait", "timeout", "ring", "incoming", "debounce")
+            if (!isDelayMethod && !(isDialerClass && body.callsScheduler())) return@Fingerprint false
+
+            body.instructions.any { it.isTargetDelayConstant() }
+        },
+    )
+
     var patched = 0
-
-    delays.forEach { delay ->
-        val fingerprint = Fingerprint(
-            filters = listOf(
-                literal(
-                    delay,
-                    opcodes = listOf(Opcode.CONST_WIDE_16, Opcode.CONST_WIDE_32, Opcode.CONST_WIDE),
-                ),
-            ),
-            custom = { method, classDef ->
-                method.implementation != null &&
-                    !method.isConstructor() &&
-                    (classDef.type.contains("call", ignoreCase = true) ||
-                        classDef.type.contains("incall", ignoreCase = true) ||
-                        classDef.type.contains("dialer", ignoreCase = true) ||
-                        method.hasAnyNamePart("delay", "ring", "incoming", "call"))
-            },
-        )
-
-        fingerprint.matchAllOrNull().orEmpty().forEach { match ->
-            val instructionMatch = match.instructionMatches.firstOrNull() ?: return@forEach
-            val register = (instructionMatch.instruction as? OneRegisterInstruction)?.registerA
-                ?: return@forEach
-            // 0x32 is 50 ms. Delays are bounded, never removed completely.
-            match.method.replaceInstruction(
-                instructionMatch.index,
-                "const-wide/16 v$register, 0x32",
-            )
-            patched++
+    fingerprint.matchAllOrNull().orEmpty()
+        .distinctBy { it.originalMethod.signature() }
+        .forEach { match ->
+            val instructions = match.method.implementation?.instructions ?: return@forEach
+            instructions.forEachIndexed { index, instruction ->
+                if (!instruction.isTargetDelayConstant()) return@forEach
+                val register = (instruction as? OneRegisterInstruction)?.registerA ?: return@forEach
+                if (register > 255) return@forEach
+                // 0x32 is 50 ms. Delays are bounded, never removed completely.
+                match.method.replaceInstruction(index, "const-wide/16 v$register, 0x32")
+                patched++
+            }
         }
-    }
 
     if (patched == 0) {
         logger.warning(
@@ -125,3 +127,13 @@ private fun capHardcodedDelays() {
         )
     }
 }
+
+private fun MethodImplementation.callsScheduler(): Boolean =
+    instructions.any { instruction ->
+        val ref = (instruction as? ReferenceInstruction)?.reference as? MethodReference
+        ref != null && ref.name in SCHEDULING_METHOD_NAMES
+    }
+
+private fun Instruction.isTargetDelayConstant(): Boolean =
+    (opcode == Opcode.CONST_WIDE_16 || opcode == Opcode.CONST_WIDE_32 || opcode == Opcode.CONST_WIDE) &&
+        (this as? WideLiteralInstruction)?.wideLiteral in DELAY_CONSTANTS

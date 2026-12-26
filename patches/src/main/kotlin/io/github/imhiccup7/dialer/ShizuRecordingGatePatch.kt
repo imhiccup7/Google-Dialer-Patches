@@ -7,6 +7,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
+import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import java.util.logging.Logger
@@ -24,15 +25,15 @@ private val GATE_PROVENANCE = setOf(
 
 private const val SHIZU_PACKAGE = "com.kitsumed.shizucallrecorder"
 private const val SHIZU_ACTIVITY = "com.kitsumed.shizucallrecorder.MainActivity"
+private const val ACTIVITY_NOT_FOUND = "Landroid/content/ActivityNotFoundException;"
 
 private val logger = Logger.getLogger("io.github.imhiccup7.dialer.ShizuRecordingGatePatch")
 
 /**
- * D. Optional ShizuCallRecorder gate and redirect.
+ * Optional ShizuCallRecorder gate and redirect.
  *
  * The gate is located only by verified string filters with returnType "Z" and no
- * parameters. No recording method name such as "startRecording" is hardcoded. This is
- * the only Shizu patch in the bundle, so gate and redirect cannot conflict.
+ * parameters. No recording method name such as "startRecording" is hardcoded.
  */
 @Suppress("unused")
 val shizuRecordingGatePatch = patch(
@@ -131,23 +132,52 @@ private fun redirectRecordAction(gate: Match) {
         return
     }
 
-    // In an instance method p0 is `this`, so the first declared parameter is p1.
-    val contextRegister = contextParameterIndex + if (target.originalMethod.isStatic()) 0 else 1
+    // Account for `this` on instance methods and 2-slot wide (J/D) parameters before Context.
+    val contextRegister = (if (target.originalMethod.isStatic()) 0 else 1) +
+        target.originalMethod.parameterTypes.take(contextParameterIndex).sumOf { param ->
+            if (param.toString() == "J" || param.toString() == "D") 2 else 1
+        }
 
     target.method.addInstructions(
         0,
         """
+            move-object/from16 t1, p$contextRegister
+            if-eqz t1, :shizu_return
             new-instance t0, Landroid/content/Intent;
-            invoke-direct {t0}, Landroid/content/Intent;.<init>:()V
-            const-string t1, "$SHIZU_PACKAGE"
-            const-string t2, "$SHIZU_ACTIVITY"
-            new-instance t3, Landroid/content/ComponentName;
-            invoke-direct {t3, t1, t2}, Landroid/content/ComponentName;.<init>:(Ljava/lang/String;Ljava/lang/String;)V
-            invoke-virtual {t0, t3}, Landroid/content/Intent;.setComponent:(Landroid/content/ComponentName;)Landroid/content/Intent;
-            const/high16 t1, 0x1000
-            invoke-virtual {t0, t1}, Landroid/content/Intent;.addFlags:(I)Landroid/content/Intent;
-            invoke-virtual {p$contextRegister, t0}, Landroid/content/Context;.startActivity:(Landroid/content/Intent;)V
+            invoke-direct {t0}, Landroid/content/Intent;-><init>()V
+            const-string t2, "$SHIZU_PACKAGE"
+            const-string t3, "$SHIZU_ACTIVITY"
+            new-instance t4, Landroid/content/ComponentName;
+            invoke-direct {t4, t2, t3}, Landroid/content/ComponentName;-><init>(Ljava/lang/String;Ljava/lang/String;)V
+            invoke-virtual {t0, t4}, Landroid/content/Intent;->setComponent(Landroid/content/ComponentName;)Landroid/content/Intent;
+            const/high16 t2, 0x10000000
+            invoke-virtual {t0, t2}, Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;
+            invoke-virtual {t1, t0}, Landroid/content/Context;->startActivity(Landroid/content/Intent;)V
+            :shizu_return
+            return-void
+            move-exception t0
             return-void
         """.trimIndent(),
     )
+
+    // Guard startActivity against ActivityNotFoundException when ShizuCallRecorder is absent.
+    val implementation = target.method.implementation ?: return
+    val instructions = implementation.instructions
+    val startActivityIndex = instructions.indexOfFirst { instruction ->
+        instruction.opcode == Opcode.INVOKE_VIRTUAL &&
+            ((instruction as? ReferenceInstruction)?.reference as? MethodReference)?.let {
+                it.definingClass == "Landroid/content/Context;" && it.name == "startActivity"
+            } == true
+    }
+    val catchIndex = instructions.indices.firstOrNull { i ->
+        i > startActivityIndex && instructions[i].opcode == Opcode.MOVE_EXCEPTION
+    }
+    if (startActivityIndex >= 0 && catchIndex != null) {
+        implementation.addCatch(
+            ACTIVITY_NOT_FOUND,
+            implementation.newLabelForIndex(startActivityIndex),
+            implementation.newLabelForIndex(startActivityIndex + 1),
+            implementation.newLabelForIndex(catchIndex),
+        )
+    }
 }

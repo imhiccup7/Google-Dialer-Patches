@@ -22,9 +22,9 @@ val removeDialerSupportLibraryPatch = patch(
 
         resourceXml("AndroidManifest.xml").use { manifest ->
             manifest.elements("uses-library")
+                .filter { it.attribute("android:name") == "com.google.android.dialer.support" }
                 .toList()
-                .firstOrNull { it.attribute("android:name") == "com.google.android.dialer.support" }
-                ?.remove()
+                .forEach { it.remove() }
         }
     }
 }
