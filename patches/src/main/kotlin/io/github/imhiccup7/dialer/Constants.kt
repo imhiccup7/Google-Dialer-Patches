@@ -16,9 +16,15 @@ internal val GOOGLE_PHONE_COMPATIBILITY = Compatibility(
     appIconColor = GOOGLE_PHONE_ICON_COLOR,
     targets = listOf(
         AppTarget(
+            version = "250.0.1037633866",
+            minSdk = 30,
+            description = "Includes full Call recording Settings UI",
+        ),
+        AppTarget(
             version = "251.0.1043207106-publicbeta-downloadable",
             minSdk = 30,
-            description = "Public beta downloadable APK for non-Pixel devices",
+            description = "Public beta downloadable APK (omits Call recording Settings UI)",
+            isExperimental = true,
         ),
         AppTarget(
             version = "249.0.1032220020-publicbeta-pixel2026",
