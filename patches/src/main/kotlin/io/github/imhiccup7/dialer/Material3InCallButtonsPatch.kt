@@ -5,16 +5,16 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceXmlOrNull
+import app.morphe.patcher.util.smali.ExternalLabel
 import java.util.logging.Logger
 
 private val logger = Logger.getLogger("io.github.imhiccup7.dialer.Material3InCallButtonsPatch")
 
 /**
- * B. Material 3 in-call buttons and end-call press effect.
+ * Material 3 in-call buttons and end-call press effect.
  *
- * The visible patch only edits resources. Its bytecode dependency adds pressed scale
- * feedback to in-call buttons; it is unnamed so users do not see a second toggle.
- * Neither part changes package identity, InCallService, telecom registration or providers.
+ * The visible patch edits in-call button layouts; its unnamed dependency adds subtle pressed
+ * scale feedback to in-call button onTouchEvent handlers without exposing a second toggle.
  */
 internal val inCallButtonFeedbackPatch = patch(default = false) {
     compatibleWith(GOOGLE_PHONE_COMPATIBILITY)
@@ -46,46 +46,44 @@ internal val inCallButtonFeedbackPatch = patch(default = false) {
             )
         }
         matches.forEach { match ->
-                match.method.addInstructions(
-                    0,
-                    """
-                        invoke-virtual {p1}, Landroid/view/MotionEvent;->getActionMasked()I
-                        move-result t0
-                        instance-of t1, p0, Landroid/view/View;
-                        if-eqz t1, :feedback_done
-                        move-object t4, p0
-                        check-cast t4, Landroid/view/View;
-
-                        const/4 t1, 0x0
-                        if-eq t0, t1, :feedback_not_down
-                        const/high16 t2, 0x3f000000
-                        invoke-virtual {t4, t2}, Landroid/view/View;->setScaleX(F)V
-                        invoke-virtual {t4, t2}, Landroid/view/View;->setScaleY(F)V
-                        goto :feedback_done
-
-                        :feedback_not_down
-                        const/4 t1, 0x1
-                        if-eq t0, t1, :feedback_restore
-                        const/4 t1, 0x3
-                        if-eq t0, t1, :feedback_restore
-                        goto :feedback_done
-
-                        :feedback_restore
-                        const/high16 t2, 0x3f800000
-                        invoke-virtual {t4, t2}, Landroid/view/View;->setScaleX(F)V
-                        invoke-virtual {t4, t2}, Landroid/view/View;->setScaleY(F)V
-
-                        :feedback_done
-                    """.trimIndent(),
-                )
-            }
+            val firstInstruction = match.method.implementation?.instructions?.firstOrNull() ?: return@forEach
+            match.method.addInstructions(
+                0,
+                """
+                    move-object/from16 t1, p0
+                    instance-of t0, t1, Landroid/view/View;
+                    if-eqz t0, :feedback_done
+                    check-cast t1, Landroid/view/View;
+                    move-object/from16 t0, p1
+                    if-eqz t0, :feedback_done
+                    invoke-virtual {t0}, Landroid/view/MotionEvent;->getActionMasked()I
+                    move-result t0
+                    if-nez t0, :feedback_not_down
+                    const t2, 0x3f70a3d7
+                    invoke-virtual {t1, t2}, Landroid/view/View;->setScaleX(F)V
+                    invoke-virtual {t1, t2}, Landroid/view/View;->setScaleY(F)V
+                    goto :feedback_done
+                    :feedback_not_down
+                    const/4 t2, 0x1
+                    if-eq t0, t2, :feedback_restore
+                    const/4 t2, 0x3
+                    if-eq t0, t2, :feedback_restore
+                    goto :feedback_done
+                    :feedback_restore
+                    const/high16 t2, 0x3f800000
+                    invoke-virtual {t1, t2}, Landroid/view/View;->setScaleX(F)V
+                    invoke-virtual {t1, t2}, Landroid/view/View;->setScaleY(F)V
+                """.trimIndent(),
+                ExternalLabel("feedback_done", firstInstruction),
+            )
+        }
     }
 }
 
 @Suppress("unused")
 val material3InCallButtonsPatch = patch(
     name = "Material 3 in-call buttons and end-call press effect",
-    description = "Adds safe ripple, pressed state and touch-target styling to in-call and end-call buttons, with optional pressed scale feedback.",
+    description = "Adds safe ripple, pressed state and touch-target styling to in-call and end-call buttons, with pressed scale feedback.",
     default = true,
 ) {
     compatibleWith(GOOGLE_PHONE_COMPATIBILITY)
@@ -138,10 +136,10 @@ private fun applyInCallButtonResources() {
                     )
                 }
                 if (!element.hasAttribute("android:minWidth")) {
-                    element.setAttribute("android:minWidth", "48dip")
+                    element.setAttribute("android:minWidth", "48dp")
                 }
                 if (!element.hasAttribute("android:minHeight")) {
-                    element.setAttribute("android:minHeight", "48dip")
+                    element.setAttribute("android:minHeight", "48dp")
                 }
             }
         }

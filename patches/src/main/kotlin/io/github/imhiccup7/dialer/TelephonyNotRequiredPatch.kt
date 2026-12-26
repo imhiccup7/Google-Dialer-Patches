@@ -23,8 +23,8 @@ val telephonyNotRequiredPatch = patch(
 
         resourceXml("AndroidManifest.xml").use { manifest ->
             manifest.elements("uses-feature")
-                .firstOrNull { it.attribute("android:name") == "android.hardware.telephony" }
-                ?.setAttribute("android:required", "false")
+                .filter { it.attribute("android:name") == "android.hardware.telephony" }
+                .forEach { it.setAttribute("android:required", "false") }
         }
     }
 }

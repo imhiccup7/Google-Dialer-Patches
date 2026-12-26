@@ -2,7 +2,7 @@
 package io.github.imhiccup7.dialer
 
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
@@ -119,7 +119,7 @@ private fun insertDroidGuardFailureHandling(method: MutableMethod, clientType: S
 
 
     val originalThrow = body.instructions.toList()[handler + 1]
-    method.addInstructionsWithLabels(
+    method.addInstructions(
         handler + 1,
         """
             move-object/from16 t0, p0
@@ -136,6 +136,7 @@ private fun insertDroidGuardFailureHandling(method: MutableMethod, clientType: S
             const-string t3, "$DROIDGUARD_REJECTION_LOG"
             invoke-static {t2, t3}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;)I
             iget-object t4, t0, $epoch
+            if-eqz t4, :original_rethrow
             invoke-virtual {t4}, Ljava/util/concurrent/atomic/AtomicInteger;->get()I
             move-result t4
             const/16 t1, 0xa
