@@ -7,6 +7,7 @@ Patches compatible with Morphe for Google Phone (`com.google.android.dialer`).
 | Patch | Default | Description |
 |---|---|---|
 | **Do not require telephony hardware (optional)** | Off | Sets `android:required="false"` on `<uses-feature android:name="android.hardware.telephony" />` when declared. |
+| **Enable call recording for all calls** | On | Unlocks built-in call recording and geofence checks, and makes 'Numbers not in your contacts' auto-record all calls (including saved contacts). |
 | **Handle rejected DroidGuard connection (clone crash fix)** | Off | Reports a rejected DroidGuard broker connection as `DEVELOPER_ERROR` instead of crashing a renamed clone. |
 | **Incoming call speed and delay reduction** | On | Skips non-critical caller ID, spam, photo, remote flag and DroidGuard waits and caps identifiable incoming-call delays at 50 ms. |
 | **Material 3 in-call buttons and end-call press effect** | On | Adds safe ripple, pressed state and touch-target styling to in-call and end-call buttons, with pressed scale feedback. |
