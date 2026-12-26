@@ -44,3 +44,27 @@ jobs:
             "patches/build/libs/patches-${VERSION}.mpp" \
             --title "$VERSION" \
             --generate-notes
+
+          gh release view "$GITHUB_REF_NAME" --json publishedAt,body,url,assets | jq \
+            --arg version "$VERSION" \
+            --arg asset "patches-${VERSION}.mpp" \
+            '{
+              created_at: (.publishedAt | sub("Z$"; "")),
+              description: (.body // ""),
+              download_url: (.assets[] | select(.name == $asset) | .url),
+              page_url: .url,
+              signature_download_url: "",
+              version: $version
+            }' > /tmp/patches-bundle.json
+          jq -e '.download_url | strings | length > 0' /tmp/patches-bundle.json > /dev/null
+
+          git fetch origin main
+          git checkout -B main origin/main
+          mv /tmp/patches-bundle.json patches-bundle.json
+          git add patches-bundle.json
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "chore: update patches-bundle.json for ${GITHUB_REF_NAME} [skip ci]"
+            git push origin main
+          fi
