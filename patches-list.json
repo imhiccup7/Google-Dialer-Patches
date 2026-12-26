@@ -51,6 +51,54 @@
       "options": []
     },
     {
+      "name": "Enable call recording for all calls",
+      "description": "Unlocks built-in call recording and geofence checks, and makes 'Numbers not in your contacts' auto-record all calls (including saved contacts).",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.google.android.dialer",
+          "name": "Google Phone",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#1A73E8",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "251.0.1043207106-publicbeta-downloadable",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 30,
+              "description": "Public beta downloadable APK for non-Pixel devices"
+            },
+            {
+              "version": "249.0.1032220020-publicbeta-pixel2026",
+              "versionCodes": null,
+              "isExperimental": true,
+              "minSdk": 30,
+              "description": "Experimental public beta for Pixel 2026 devices"
+            },
+            {
+              "version": "248.0.1033038984-downloadable",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 30,
+              "description": "Downloadable APK for non-Pixel devices"
+            },
+            {
+              "version": "248.0.1022333004",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 30,
+              "description": "Standard APK"
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Handle rejected DroidGuard connection (clone crash fix)",
       "description": "Reports a rejected DroidGuard broker connection as DEVELOPER_ERROR instead of crashing a renamed clone.",
       "default": false,

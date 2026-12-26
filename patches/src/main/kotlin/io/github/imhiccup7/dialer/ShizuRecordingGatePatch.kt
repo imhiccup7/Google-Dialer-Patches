@@ -73,7 +73,7 @@ val shizuRecordingGatePatch = patch(
         }
 
         val gate = selected.second
-        gate.method.addInstructions(0, "const/4 t0, 0x1\nreturn t0")
+        forceReturnTrue(gate.method)
         redirectRecordAction(gate)
     }
 }
