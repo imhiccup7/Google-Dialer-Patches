@@ -24,26 +24,7 @@ internal fun Instruction.stringValue(): String? =
 internal fun Method.exactStrings(): Set<String> =
     implementation?.instructions?.mapNotNull { it.stringValue() }?.toSet().orEmpty()
 
-internal fun Method.isConstructor(): Boolean = name == "<init>" || name == "<clinit>"
-
 internal fun Method.isStatic(): Boolean = AccessFlags.STATIC.isSet(accessFlags)
-
-internal fun Method.hasAnyNamePart(vararg parts: String): Boolean {
-    val lower = name.lowercase()
-    return parts.any { lower.contains(it.lowercase()) }
-}
-
-internal fun Method.hasAnyString(vararg values: String): Boolean {
-    val strings = exactStrings()
-    return values.any { strings.contains(it) }
-}
-
-internal fun earlyReturnSmali(returnType: String): String = when (returnType) {
-    "V" -> "return-void"
-    "Z", "B", "C", "I", "S", "F" -> "const/4 t0, 0x0\nreturn t0"
-    "J", "D" -> "const-wide/16 t0, 0x0\nreturn-wide t0"
-    else -> "const/4 t0, 0x0\nreturn-object t0"
-}
 
 /**
  * Picks the single method supported by all fingerprint strategies.
