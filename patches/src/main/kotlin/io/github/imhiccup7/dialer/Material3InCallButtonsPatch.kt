@@ -32,7 +32,7 @@ internal val inCallButtonFeedbackPatch = patch(default = false) {
                     !method.isStatic() &&
                     (classDef.type.contains("incall", ignoreCase = true) ||
                         classDef.type.contains("endcall", ignoreCase = true) ||
-                        classDef.type.contains("button", ignoreCase = true))
+                        classDef.type.contains("callui", ignoreCase = true))
             },
         )
 
