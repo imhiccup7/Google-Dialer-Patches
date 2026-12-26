@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-26T10:19:08",
-  "description": "## What's Changed\n* fix: repair all 7 patches and trim repo/CI bloat by @imhiccup7 in https://github.com/imhiccup7/Google-Dialer-Patches/pull/1\n* feat: enable built-in call recording on all calls by @imhiccup7 in https://github.com/imhiccup7/Google-Dialer-Patches/pull/2\n* docs: add Add to Morphe link to README by @imhiccup7 in https://github.com/imhiccup7/Google-Dialer-Patches/pull/3\n* ci: publish GitHub Release on v* tags by @imhiccup7 in https://github.com/imhiccup7/Google-Dialer-Patches/pull/4\n\n## New Contributors\n* @imhiccup7 made their first contribution in https://github.com/imhiccup7/Google-Dialer-Patches/pull/1\n\n**Full Changelog**: https://github.com/imhiccup7/Google-Dialer-Patches/commits/v1.0.0",
-  "download_url": "https://github.com/imhiccup7/Google-Dialer-Patches/releases/download/v1.0.0/patches-1.0.0.mpp",
-  "page_url": "https://github.com/imhiccup7/Google-Dialer-Patches/releases/tag/v1.0.0",
+  "created_at": "2026-12-26T11:40:13",
+  "description": "## What's Changed\n* fix: add patches-bundle.json for Morphe Manager by @imhiccup7 in https://github.com/imhiccup7/Google-Dialer-Patches/pull/5\n* chore: remove 3 no-op patches and target 250.0.1037633866 by @imhiccup7 in https://github.com/imhiccup7/Google-Dialer-Patches/pull/6\n\n\n**Full Changelog**: https://github.com/imhiccup7/Google-Dialer-Patches/compare/v1.0.0...v1.1.0",
+  "download_url": "https://github.com/imhiccup7/Google-Dialer-Patches/releases/download/v1.1.0/patches-1.1.0.mpp",
+  "page_url": "https://github.com/imhiccup7/Google-Dialer-Patches/releases/tag/v1.1.0",
   "signature_download_url": "",
-  "version": "1.0.0"
+  "version": "1.1.0"
 }
