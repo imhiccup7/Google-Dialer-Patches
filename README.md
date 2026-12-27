@@ -25,6 +25,7 @@ Patches compatible with Morphe for Google Phone (`com.google.android.dialer`).
 | **Optional ShizuCallRecorder gate + redirect (experimental)** | Off | Enables Google Phone's manual recording gate and redirects the Record action to ShizuCallRecorder when a unique call site is found. |
 | **Remove dialer support library declaration (optional)** | Off | Removes `<uses-library android:name="com.google.android.dialer.support" />` from the manifest when present. |
 | **Use beep instead of recording announcement** | On | Plays Google Phone's built-in start/end beep tone instead of the spoken call recording announcement. |
+| **Use vertical swipe for incoming calls** | On | Restores the legacy swipe-up to answer and swipe-down to decline gesture instead of horizontal swipe (also replaces Single tap). |
 
 ## Build
 
