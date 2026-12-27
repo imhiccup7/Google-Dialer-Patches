@@ -13,6 +13,8 @@ Patches compatible with Morphe for Google Phone (`com.google.android.dialer`).
 3. Patch a supported Google Phone APK (`250.0.1037633866` recommended — `251.0.1043207106-publicbeta-downloadable` omits the Call recording Settings UI). To import a local file instead, pick `patches-*.mpp` from [Releases](https://github.com/imhiccup7/Google-Dialer-Patches/releases) under **Sources → + → Local**.
 4. After installing, open **Phone Settings → Call recording** and turn on **Numbers not in your contacts** to auto-record all eligible calls (including saved contacts).
 
+> **Note:** Built-in call recording uses Android's privileged `CAPTURE_AUDIO_OUTPUT` permission (`VOICE_CALL`, `VOICE_DOWNLINK`, `VOICE_UPLINK`). Re-signed or cloned non-root APKs lose that permission and fail with *"Recording failed."* — use root mounting (without cloning) to keep privileged permissions, or use ShizuCallRecorder on non-root devices.
+
 ## Patches
 
 | Patch | Default | Description |
@@ -22,6 +24,7 @@ Patches compatible with Morphe for Google Phone (`com.google.android.dialer`).
 | **Handle rejected DroidGuard connection (clone crash fix)** | Off | Reports a rejected DroidGuard broker connection as `DEVELOPER_ERROR` instead of crashing a renamed clone. |
 | **Optional ShizuCallRecorder gate + redirect (experimental)** | Off | Enables Google Phone's manual recording gate and redirects the Record action to ShizuCallRecorder when a unique call site is found. |
 | **Remove dialer support library declaration (optional)** | Off | Removes `<uses-library android:name="com.google.android.dialer.support" />` from the manifest when present. |
+| **Use beep instead of recording announcement** | On | Plays Google Phone's built-in start/end beep tone instead of the spoken call recording announcement. |
 
 ## Build
 
